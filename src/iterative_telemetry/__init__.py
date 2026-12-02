@@ -311,7 +311,7 @@ def ci_id_generator(func):
 def _generate_github_id():
     """group_id = "$GITHUB_SERVER_URL/$(dirname "$GITHUB_REPOSITORY")"
     user_id = "$(gh api users/$GITHUB_ACTOR --jq '.name, .login, .id' |
-                 xargs echo)"""
+                 xargs echo)", or "$GITHUB_ACTOR" when gh fails"""
     if not os.environ.get("GITHUB_ACTIONS"):
         return None
 
@@ -325,7 +325,8 @@ def _generate_github_id():
             text=True,
         )
     except (subprocess.SubprocessError, FileNotFoundError):
-        return None
+        # gh needs GH_TOKEN, which most workflows don't set.
+        user_id = actor
     return group_id, user_id
 
 
@@ -371,7 +372,8 @@ def _generate_ci_id():
     for generator in _ci_id_generators:
         res = generator()
         if res is not None:
-            return tuple(map(deterministic, res))
+            # The daemon sends the payload as a literal, so IDs must be str.
+            return tuple(str(deterministic(value)) for value in res)
     return None
 
 
